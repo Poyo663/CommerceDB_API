@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Query, status
+from fastapi import APIRouter, Depends, Path, status
 
+from ..utils.bulkhead import produtosGuard
 from ..models.ProdutoModel import Produto, ProdutoRequestModel, ProdutoTableModel
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(produtosGuard)])
 
 @router.get(
     '/{api_key}',
