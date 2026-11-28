@@ -3,7 +3,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .routers import ComercioRouter, ProdutoRouter, UsuarioRouter, VendaRouter
 
-app = FastAPI()
+app = FastAPI(
+        title='CommerceDB API',
+        version='0.8.0',
+        summary='Registre vendas e produtos do seu comércio',
+        description='REST API para gerenciar vendas e produtos do seu comércio',
+        contact={}
+)
 
 app.add_middleware(
         CORSMiddleware,
