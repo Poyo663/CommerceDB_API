@@ -9,6 +9,7 @@ from ..utils.db import connection_established
 from ..utils.hash import hash
 
 class Produto(BaseModel):
+    id: int
     nome: str = Field(
             ...,
             min_length=2,
@@ -39,7 +40,10 @@ class ProdutoRequestModel(BaseModel):
         )
 
 class ProdutoTableModel():
-    
+    def __init__(self, produto: ProdutoRequestModel) -> None:
+        self.api_key = produto.api_key
+        self.produtos = produto.produtos
+
     @staticmethod
     @connection_established
     def fetch_all(api_key: str, conn: Connection) -> list[Produto]:
@@ -62,6 +66,7 @@ class ProdutoTableModel():
         for p in produtos:
             res.append(
                 Produto(
+                    id=p[0],
                     nome=p[1],
                     preco=p[2]
                 )
