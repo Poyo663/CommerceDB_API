@@ -1,9 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, status
+
+from src.models.ComercioModel import ComercioTableModel
 
 from ..utils.bulkhead import produtosGuard
-from ..models.ProdutoModel import Produto, ProdutoRequestModel, ProdutoTableModel
+from ..models.ProdutoModel import Produto, ProdutoDeleteRequestModel, ProdutoRequestModel, ProdutoTableModel
 
 router = APIRouter(dependencies=[Depends(produtosGuard)])
 
@@ -55,3 +57,13 @@ def get_produtos(
 def create_produto(prod_data: ProdutoRequestModel) -> list[Produto]:
     obj = ProdutoTableModel(prod_data)
     return obj.build()
+
+@router.post('/delete')
+def delete_produto(prodData: ProdutoDeleteRequestModel) -> Produto:
+    if ComercioTableModel.check_api_key(prodData.api_key):
+        return ProdutoTableModel.delete_produto(prodData.id)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Chave de API incorreta ou desativada"
+        )

@@ -6,7 +6,7 @@ from sqlalchemy import Connection, text
 from .ComercioModel import ComercioTableModel
 
 from ..utils.db import connection_established
-from ..utils.hash import hash
+from ..utils.hash import hashkey
 
 class Produto(BaseModel):
     id: int
@@ -38,6 +38,10 @@ class ProdutoRequestModel(BaseModel):
             description='Lista de produtos a se adicionar',
             examples=[[{ 'nome': 'Pastel de frango com catupiry', 'preco': 9.99 }, { 'nome': 'Parafuso pequeno', 'preco': 5}]]
         )
+
+class ProdutoDeleteRequestModel(BaseModel):
+    api_key: str
+    id: int
 
 class ProdutoTableModel():
     def __init__(self, produto: ProdutoRequestModel) -> None:
@@ -73,6 +77,21 @@ class ProdutoTableModel():
             )
 
         return res
+
+    @staticmethod
+    @connection_established
+    def delete_produto(id: int, conn: Connection) -> Produto:
+        result = conn.execute(
+                text(
+                    """
+                    DELETE FROM Produto
+                    WHERE id = :id
+                    RETURNING nome_item, preco
+                    """
+            ), { "id": id }
+        ).first()
+        conn.commit()
+        return Produto(id=id, nome=result[0], preco=result[1])
 
     
     @connection_established
