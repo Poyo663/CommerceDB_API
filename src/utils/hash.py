@@ -11,7 +11,7 @@ def generate_api_key() -> str:
     token = secrets.token_urlsafe(32)
     return f"{prefix}_{token}"
 
-def hash(s: str) -> str:
+def hashkey(s: str) -> str:
     m = hashlib.sha256()
     m.update(s.encode())
     return str(m.hexdigest())
