@@ -23,11 +23,13 @@ CREATE TABLE "Comercio" (
 -- -> Moeda que foi feita a compra
 
 CREATE TABLE "Produto" (
-	id INTEGER PRIMARY KEY AUTOINCREMENT,
-	id_comercio int NOT NULL,
-	nome_item varchar(255) NOT NULL,
-	preco real NOT NULL,
-	FOREIGN KEY(id_comercio) REFERENCES Comercio(id)
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_comercio int NOT NULL,
+    nome_item varchar(255) NOT NULL,
+    preco real NOT NULL,
+    ativo INTEGER NOT NULL DEFAULT 1
+        CHECK (ativo IN (0, 1)),
+    FOREIGN KEY(id_comercio) REFERENCES Comercio(id)
 );
 
 -- Para quem está vendendo?

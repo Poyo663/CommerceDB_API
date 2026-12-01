@@ -43,6 +43,11 @@ class VendaRequestModel(BaseModel):
         )
     status: VendaStatus = Field(default=VendaStatus.PENDING)
 
+class VendaResponseModel(BaseModel):
+    id_item: int
+    id_cliente: int | None = None
+    status: VendaStatus
+
 class VendaTableModel():
     def __init__(self, v: VendaRequestModel) -> None:
         self.id_comercio = ComercioTableModel.get_id(v.comercio_apikey)
@@ -53,8 +58,51 @@ class VendaTableModel():
 
     @connection_established
     def build(self, conn: Connection):
-        conn.execute(text(
-            "INSERT INTO Venda (id_comercio, id_item, id_cliente, hora_compra, status) VALUES (:id_comercio, :id_item, :id_cliente, :hora_compra, :status)"),
-                     {"id_comercio": self.id_comercio, "id_item": self.id_item, "id_cliente": self.id_cliente, "hora_compra": self.hora_compra, "status": self.status })
+
+        resultado = conn.execute(
+            text("""
+                INSERT INTO Venda (
+                    id_comercio,
+                    id_item,
+                    id_cliente,
+                    hora_compra,
+                    status
+                )
+                SELECT
+                    :id_comercio,
+                    :id_item,
+                    :id_cliente,
+                    :hora_compra,
+                    :status
+                FROM Produto AS p
+                INNER JOIN Comercio AS c
+                    ON c.id = p.id_comercio
+                WHERE p.id = :id_item
+                AND p.id_comercio = :id_comercio
+                AND p.ativo = 1
+                AND c.ativo = 1
+            """),
+            {
+                "id_comercio": self.id_comercio,
+                "id_item": self.id_item,
+                "id_cliente": self.id_cliente,
+                "hora_compra": self.hora_compra,
+                "status": self.status
+            }
+        )
+
+        if resultado.rowcount != 1:
+            conn.rollback()
+
+            raise HTTPException(
+                status_code=404,
+                detail="Produto não encontrado ou indisponível"
+            )
+
         conn.commit()
-        return VendaRequestModel(id_item=self.id_item, id_cliente=self.id_cliente, status=self.status)
+
+        return VendaResponseModel(
+            id_item=self.id_item,
+            id_cliente=self.id_cliente,
+            status=self.status
+        )

@@ -23,6 +23,9 @@ class Produto(BaseModel):
             examples=[9.99, 5]
         )
 
+class ProdutoConsultaModel(Produto):
+    id: int
+
 class ProdutoRequestModel(BaseModel):
     api_key: str = Field(
             ...,
@@ -42,7 +45,11 @@ class ProdutoTableModel():
     
     @staticmethod
     @connection_established
-    def fetch_all(api_key: str, conn: Connection) -> list[Produto]:
+    def fetch_all(
+        api_key: str,
+        conn: Connection
+    ) -> list[ProdutoConsultaModel]:
+
         comercio_id = ComercioTableModel.get_id(api_key)
 
         produtos = conn.execute(
@@ -53,22 +60,23 @@ class ProdutoTableModel():
                     ON c.id = p.id_comercio
                 WHERE c.id = :id_comercio
                 AND c.ativo = 1
+                AND p.ativo = 1
             """),
             {"id_comercio": comercio_id}
         ).all()
 
-        res = []
-
-        for p in produtos:
-            res.append(
-                Produto(
-                    nome=p[1],
-                    preco=p[2]
-                )
+        return [
+            ProdutoConsultaModel(
+                id=p[0],
+                nome=p[1],
+                preco=p[2]
             )
+            for p in produtos
+        ]
 
-        return res
-
+    def __init__(self, produto: ProdutoRequestModel) -> None:
+        self.api_key = produto.api_key
+        self.produtos = produto.produtos
     
     @connection_established
     def build(self, conn: Connection) -> list[Produto]:
@@ -103,3 +111,47 @@ class ProdutoTableModel():
             conn.commit()
 
         return self.produtos
+
+    @staticmethod
+    @connection_established
+    def deletar_produto(
+        api_key: str,
+        conn: Connection,
+        produto_id: int
+    ):
+
+        comercio_id = ComercioTableModel.get_id(api_key)
+
+        resultado = conn.execute(
+            text("""
+                UPDATE Produto
+                SET ativo = 0
+                WHERE id = :produto_id
+                AND id_comercio = :comercio_id
+                AND ativo = 1
+                AND EXISTS (
+                    SELECT 1 FROM Comercio
+                    WHERE id = :comercio_id
+                    AND ativo = 1
+                )
+            """),
+            {
+                "produto_id": produto_id,
+                "comercio_id": comercio_id
+            }
+        )
+
+        if resultado.rowcount != 1:
+            conn.rollback()
+
+            raise HTTPException(
+                status_code=404,
+                detail="Produto não encontrado ou indisponível"
+            )
+
+        conn.commit()
+
+        return {
+            "message": "Produto excluído com sucesso",
+            "produto_id": produto_id
+        }

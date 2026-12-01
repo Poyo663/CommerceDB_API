@@ -1,16 +1,28 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    Header,
+    Path,
+    status
+)
 
 from ..utils.bulkhead import produtosGuard
-from ..models.ProdutoModel import Produto, ProdutoRequestModel, ProdutoTableModel
+
+from ..models.ProdutoModel import (
+    Produto,
+    ProdutoConsultaModel,
+    ProdutoRequestModel,
+    ProdutoTableModel
+)
 
 router = APIRouter(dependencies=[Depends(produtosGuard)])
 
 @router.get(
     '/{api_key}',
     status_code=status.HTTP_200_OK,
-    response_model=list[Produto],
+    response_model=list[ProdutoConsultaModel],
     summary='Lista todos os produtos registrados a um comércio',
     tags=['Produto'],
     responses={
@@ -32,7 +44,7 @@ def get_produtos(
                     examples=['inv_admin_dLLvsZHFILBQ3IoD23_Y5R1nQZ41LEI9f-bvVBdJtf0']
             )
     ]
-) -> list[Produto]:
+) -> list[ProdutoConsultaModel]:
     return ProdutoTableModel.fetch_all(api_key)
 
 @router.post(
@@ -55,3 +67,32 @@ def get_produtos(
 def create_produto(prod_data: ProdutoRequestModel) -> list[Produto]:
     obj = ProdutoTableModel(prod_data)
     return obj.build()
+
+@router.delete(
+    "/{produto_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Excluir produto de um comércio",
+    tags=["Produto"]
+)
+def deletar_produto(
+    produto_id: Annotated[
+        int,
+        Path(
+            gt=0,
+            description="ID do produto a ser excluído"
+        )
+    ],
+    api_key: Annotated[
+        str,
+        Header(
+            alias="X-API-Key",
+            min_length=10,
+            max_length=255,
+            description="Chave de API do comércio"
+        )
+    ]
+):
+    return ProdutoTableModel.deletar_produto(
+        api_key,
+        produto_id=produto_id
+    )
