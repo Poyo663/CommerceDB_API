@@ -6,7 +6,7 @@ from sqlalchemy import Connection, text
 from fastapi import HTTPException, status
 
 from ..utils.db import connection_established
-from ..utils.hash import generate_api_key, hash
+from ..utils.hash import generate_api_key, hashkey
 
 class ComercioRequestModel(BaseModel):
     name: str = Field(
@@ -32,8 +32,14 @@ class ComercioTableModel():
 
     @staticmethod
     @connection_established
+    def check_api_key(apiKey: str, conn: Connection) -> bool:
+        #TODO 
+        return True
+
+    @staticmethod
+    @connection_established
     def get_id(apiKey: str, conn: Connection) -> int:
-        api_key_hash = hash(apiKey)
+        api_key_hash = hashkey(apiKey)
 
         result = conn.execute(
             text("""
@@ -56,7 +62,7 @@ class ComercioTableModel():
     def build(self, conn: Connection):
         conn.execute(text(
             "INSERT INTO Comercio (apikey_crypt, nome_comercio, email) VALUES (:key , :nome , :email)"),
-             {"key": hash(self.apikey), "nome": self.name, "email": self.email})
+             {"key": hashkey(self.apikey), "nome": self.name, "email": self.email})
         conn.commit()
         return self.apikey
 
@@ -70,7 +76,7 @@ class ComercioTableModel():
                 WHERE apikey_crypt = :key
                 AND ativo = 1
             """),
-            {"key": hash(api_key)}
+            {"key": hashkey(api_key)}
         ).first()
 
         if comercio is None:
@@ -83,7 +89,7 @@ class ComercioTableModel():
         email = comercio[1]
 
         token = secrets.token_urlsafe(32)
-        token_hash = hash(token)
+        token_hash = hashkey(token)
 
         data_expiracao = (
             datetime.now(timezone.utc) + timedelta(minutes=30)
@@ -129,7 +135,7 @@ class ComercioTableModel():
     @staticmethod
     @connection_established
     def confirmar_exclusao(token: str, conn: Connection):
-        token_hash = hash(token)
+        token_hash = hashkey(token)
 
         agora = datetime.now(timezone.utc).strftime(
             "%Y-%m-%d %H:%M:%S"
