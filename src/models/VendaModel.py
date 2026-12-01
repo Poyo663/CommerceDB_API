@@ -7,6 +7,7 @@ from sqlalchemy import Connection, text
 
 from src.models.ComercioModel import ComercioTableModel
 from src.utils.db import connection_established
+from src.utils.hash import hashkey
 
 class VendaStatus(str, Enum):
     """
@@ -21,6 +22,13 @@ class VendaStatus(str, Enum):
     PREPARING =  'Preparando'
     SHIPPED   =  'A Caminho'
     DELIVERED =  'Entregue'
+
+class VendaResponseModel(BaseModel):
+    id: int
+    status: str 
+    datetime: str
+    name: str
+    total: float
 
 class VendaRequestModel(BaseModel):
     comercio_apikey: str = Field(
@@ -43,6 +51,11 @@ class VendaRequestModel(BaseModel):
         )
     status: VendaStatus = Field(default=VendaStatus.PENDING)
 
+class VendaEditRequestModel(BaseModel):
+    id: int 
+    api_key: str
+    new_status: VendaStatus
+
 class VendaTableModel():
     def __init__(self, v: VendaRequestModel) -> None:
         self.id_comercio = ComercioTableModel.get_id(v.comercio_apikey)
@@ -51,10 +64,44 @@ class VendaTableModel():
         self.id_item = v.id_item
         self.status = v.status
 
+    @staticmethod
+    @connection_established
+    def fetch_all(apikey: str, conn: Connection):
+        keyhash = hashkey(apikey)
+        result = conn.execute(
+                text(
+                    """
+                    SELECT v.id, v.status, v.hora_compra, p.nome_item, SUM(p.preco) FROM 
+                    Venda AS v INNER JOIN Comercio AS c ON v.id_comercio = c.id
+                    INNER JOIN Produto AS p ON v.id_item = p.id
+                    WHERE c.apikey_crypt = :key
+                    GROUP BY v.hora_compra
+                    ORDER BY v.hora_compra
+                    """
+                    ), { "key": keyhash }
+                ).all()
+        res = []
+        for item in result:
+            res.append(VendaResponseModel(id=item[0], status=item[1], datetime=item[2], name=item[3], total=item[4]))
+        return res
+
+    @staticmethod
+    @connection_established
+    def change_status(vendaId: int, conn: Connection, newStatus: str):
+        conn.execute(
+                text(
+                    """
+                    UPDATE Venda SET status = :status WHERE id = :id
+                    """
+                    ), { "status": newStatus, "id": vendaId }
+                )
+        conn.commit()
+        pass
+
     @connection_established
     def build(self, conn: Connection):
         conn.execute(text(
             "INSERT INTO Venda (id_comercio, id_item, id_cliente, hora_compra, status) VALUES (:id_comercio, :id_item, :id_cliente, :hora_compra, :status)"),
                      {"id_comercio": self.id_comercio, "id_item": self.id_item, "id_cliente": self.id_cliente, "hora_compra": self.hora_compra, "status": self.status })
         conn.commit()
-        return VendaRequestModel(id_item=self.id_item, id_cliente=self.id_cliente, status=self.status)
+        return VendaRequestModel(comercio_apikey='0000000000000' ,id_item=self.id_item, id_cliente=self.id_cliente, status=self.status)
