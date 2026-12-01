@@ -1,5 +1,5 @@
 from fastapi import HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
 from ..utils.db import connection_established
@@ -9,6 +9,23 @@ class UsuarioRequestModel(BaseModel):
     nome: str | None = None
     email: str
     senha: str
+
+
+class UsuarioLoginModel(BaseModel):
+    email: str = Field(
+        ...,
+        min_length=1,
+        max_length=255,
+        description="E-mail do usuário cadastrado"
+    )
+
+    senha: str = Field(
+        ...,
+        min_length=1,
+        max_length=1024,
+        description="Senha do usuário"
+    )
+
 
 class UsuarioResponseModel(BaseModel):
     id: int
