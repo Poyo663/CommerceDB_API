@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, text
 
 from ..utils.db import connection_established
-from ..utils.hash import hash
+from ..utils.hash import hashkey
 
 class UsuarioRequestModel(BaseModel):
     nome: str | None = None
@@ -19,7 +19,7 @@ class UsuarioTableModel():
     def __init__(self, usuario: UsuarioRequestModel):
         self.nome = usuario.nome
         self.email = usuario.email
-        self.senha = hash(usuario.senha)
+        self.senha = hashkey(usuario.senha)
 
     @connection_established
     def fetch_user(self, conn: Connection):
